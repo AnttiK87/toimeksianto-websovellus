@@ -24,7 +24,10 @@ export const errorHandler = (
   next: NextFunction,
 ): void => {
   if (error instanceof AppError) {
-    console.log(error);
+    if (error.statusCode >= 500) {
+      console.error(error);
+    }
+
     res.status(error.statusCode).json({
       status: 'error',
       message: error.message,

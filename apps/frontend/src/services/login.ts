@@ -27,6 +27,10 @@ const setToken = (newToken: string) => {
 
 const getToken = () => token;
 
+const clearToken = () => {
+  token = undefined;
+};
+
 const login = async (credentials: LoginInput): Promise<LoginResponse> => {
   const response = await axios.post<LoginResponse>(baseUrlLogin, credentials);
   return response.data;
@@ -41,4 +45,4 @@ const logout = async (token: string): Promise<LogoutResponse> => {
   return response.data;
 };
 
-export default { setToken, getToken, login, logout };
+export default { setToken, getToken, clearToken, login, logout };

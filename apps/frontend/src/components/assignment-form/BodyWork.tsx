@@ -56,7 +56,6 @@ const BodyWork: React.FC<BodyWorkProps> = ({ formData, handleChange, setFormData
 
   useUpdateEffect(() => {
     if (formData.damage.damaged === false) setFormData((prev) => resetDamage(prev));
-    console.log('damage', formData.damage);
   }, [formData.damage.damaged]);
 
   useUpdateEffect(() => {

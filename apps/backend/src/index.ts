@@ -1,11 +1,14 @@
-// Start point of the application
+import { createServer } from 'node:http';
 
-// Dependencies
 import app from './app.js';
 import { PORT } from './utils/config.js';
 import logger from './utils/logger.js';
+import { initializeSocket } from './utils/socket.js';
 
-// Start the server and log the message once it's running
-app.listen(PORT, () => {
+const httpServer = createServer(app);
+
+initializeSocket(httpServer);
+
+httpServer.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
 });

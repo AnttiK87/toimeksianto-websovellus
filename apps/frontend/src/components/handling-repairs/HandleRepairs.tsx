@@ -5,6 +5,7 @@ import { locations } from '../../utils/formOptions.js';
 
 import { useDispatch } from 'react-redux';
 import { useAppSelector } from '../../hooks/useRedux.js';
+import useAssignmentLock from '../../hooks/useAssignmentLock.js';
 import type { AppDispatch } from '../../reducers/store.js';
 import {
   fetchAssignment,
@@ -58,6 +59,8 @@ const HandleRepairs = () => {
   }
 
   const idNumber: number = id;
+
+  const { lockAcquired, lockMessage } = useAssignmentLock(idNumber, idNumber > 0);
 
   const dispatch = useDispatch<AppDispatch>();
   const savedAssignment: UsedCarForm = useAppSelector(
@@ -150,8 +153,12 @@ const HandleRepairs = () => {
   };
 
   const handleSave = async (formId: number) => {
-    if (localRepairs.length === 0) return;
+    if (!lockAcquired) {
+      window.alert(`Et voi tallentaa muutoksia, koska toimeksianto on lukittu.\n\n${lockMessage}`);
+      return;
+    }
 
+    if (localRepairs.length === 0) return;
     if (!formId) return;
 
     await dispatch(editRepairs(formId, localRepairs));
@@ -176,8 +183,16 @@ const HandleRepairs = () => {
     <div className="handle-repair-container">
       <Card className="handle-repair-card">
         <Card.Body>
+          {!lockAcquired && (
+            <>
+              <h3 className="text-danger">
+                Toimeksianto on lukittu. Voit tarkastella tietoja, mutta et muokata niitä.
+              </h3>
+              {lockMessage && <h5 className="text-danger">{lockMessage}</h5>}
+            </>
+          )}
           <div className="same-row-repair">
-            <h1>{savedAssignment.regNum}</h1>
+            <h2>{savedAssignment.regNum}</h2>
             <FontAwesomeIcon className="close-icon" onClick={() => close()} icon={faX} />
           </div>
           <h3 className="noMargin">{savedAssignment.car.makeAndModel}</h3>
@@ -195,7 +210,7 @@ const HandleRepairs = () => {
             </p>
             {savedAssignment.warranty.enabled && (
               <>
-                <p className="noMargin bold">TEHDAS TAKUU ON VOIMASSA</p>
+                <p className="noMargin bold red">TEHDAS TAKUU ON VOIMASSA</p>
                 <p className="noMargin">
                   {savedAssignment.warranty.until
                     ? formatFiDate(savedAssignment.warranty.until) + ' asti'
@@ -216,6 +231,22 @@ const HandleRepairs = () => {
               {formatFiDate(savedAssignment.inspection.date)}
             </p>
           </div>
+          <div className="same-row">
+            <p className="noMargin">
+              <strong style={{ color: 'black' }}>Seuraava huolto:</strong>{' '}
+              {formatFiDate(savedAssignment.serviceHistory.nextServiceDate)} tai{' '}
+              {savedAssignment.serviceHistory.nextService} tkm
+            </p>
+          </div>
+          <div className="same-row">
+            <p className="noMargin">
+              <strong style={{ color: 'black' }}>Kesärenkaat: </strong>
+              {savedAssignment.tyres.summer} mm,{' '}
+              <strong style={{ color: 'black' }}>Talvirenkaat: </strong>{' '}
+              {savedAssignment.tyres.winter}mm ja{' '}
+              {savedAssignment.tyres.winterType === 1 ? 'kitkat' : 'nastat'}
+            </p>
+          </div>
           {savedAssignment.sold && (
             <div className="same-row">
               <p className="noMargin bold" style={{ color: 'red' }}>
@@ -228,38 +259,53 @@ const HandleRepairs = () => {
           )}
           <div className="same-row">
             <p className="noMargin">
-              <strong>Myyjä:</strong>{' '}
+              <strong>Ottanut vastaan:</strong>{' '}
               {salesUsers.find((u) => u.id === savedAssignment.salesMan)?.name}
             </p>
+
+            {savedAssignment.sold && (
+              <p className="noMargin">
+                <strong>Myynyt:</strong>{' '}
+                {salesUsers.find((u) => u.id === savedAssignment.soldBy)?.name}
+              </p>
+            )}
+          </div>
+          <div className="same-row">
             <p className="noMargin">
               <strong>Toimeksianto:</strong> {formatFiDate(savedAssignment.date)},{' '}
               {savedAssignment.assigneer}
             </p>
           </div>
+
           <h2>Ajoneuvolle määritetyt korjaustyöt:</h2>
           <div className="border-top">
             <div className="same-row">
-              <SelectField
-                label="Ajoneuvon sijainti"
-                options={locations}
-                value={location}
-                classSelect="location-select"
-                classLabel="location-label"
-                onChange={(v) => {
-                  setLocation(v);
-                  setLocalRepairs((prev) => {
-                    const filtered = prev.filter((p) => p.path !== 'location');
+              <fieldset
+                disabled={!lockAcquired}
+                style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+              >
+                <SelectField
+                  label="Ajoneuvon sijainti"
+                  options={locations}
+                  value={location}
+                  classSelect="location-select"
+                  classLabel="location-label"
+                  onChange={(v) => {
+                    setLocation(v);
+                    setLocalRepairs((prev) => {
+                      const filtered = prev.filter((p) => p.path !== 'location');
 
-                    return [
-                      ...filtered,
-                      {
-                        path: 'location',
-                        value: v,
-                      },
-                    ];
-                  });
-                }}
-              />
+                      return [
+                        ...filtered,
+                        {
+                          path: 'location',
+                          value: v,
+                        },
+                      ];
+                    });
+                  }}
+                />
+              </fieldset>
             </div>
             {repairs.length === 0 && <p>Ajoneuvolle ei ole määritetty korjauksia.</p>}
             {grouped.general.length > 0 && (
@@ -274,12 +320,17 @@ const HandleRepairs = () => {
                   />{' '}
                   Yleiset korjaustyöt:
                 </h3>
-                <RepairsTable
-                  repairs={grouped.general}
-                  localRepairs={localRepairs}
-                  setLocalRepairs={setLocalRepairs}
-                  openRepairModal={openRepairModal}
-                />
+                <fieldset
+                  disabled={!lockAcquired}
+                  style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+                >
+                  <RepairsTable
+                    repairs={grouped.general}
+                    localRepairs={localRepairs}
+                    setLocalRepairs={setLocalRepairs}
+                    openRepairModal={openRepairModal}
+                  />
+                </fieldset>
               </>
             )}
             {grouped.tyres.length > 0 && (
@@ -294,13 +345,17 @@ const HandleRepairs = () => {
                   />{' '}
                   Rengastyöt:
                 </h3>
-
-                <RepairsTable
-                  repairs={grouped.tyres}
-                  localRepairs={localRepairs}
-                  setLocalRepairs={setLocalRepairs}
-                  openRepairModal={openRepairModal}
-                />
+                <fieldset
+                  disabled={!lockAcquired}
+                  style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+                >
+                  <RepairsTable
+                    repairs={grouped.tyres}
+                    localRepairs={localRepairs}
+                    setLocalRepairs={setLocalRepairs}
+                    openRepairModal={openRepairModal}
+                  />
+                </fieldset>
               </>
             )}
             {grouped.body.length > 0 && (
@@ -315,14 +370,17 @@ const HandleRepairs = () => {
                   />{' '}
                   Korikorjaustyöt:
                 </h3>
-
-                <RepairsTable
-                  repairs={grouped.body}
-                  localRepairs={localRepairs}
-                  setLocalRepairs={setLocalRepairs}
-                  openRepairModal={openRepairModal}
-                />
-
+                <fieldset
+                  disabled={!lockAcquired}
+                  style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+                >
+                  <RepairsTable
+                    repairs={grouped.body}
+                    localRepairs={localRepairs}
+                    setLocalRepairs={setLocalRepairs}
+                    openRepairModal={openRepairModal}
+                  />
+                </fieldset>
                 {paintAssignment.id && (
                   <Button
                     variant="primary"
@@ -340,28 +398,33 @@ const HandleRepairs = () => {
                 <FontAwesomeIcon className="info-icon" icon={faInfoCircle} />
                 Lisätietoja:
               </h3>
-              <TextAreaField
-                label="Muita tietoa ajoneuvosta tai korjauksista"
-                value={additionalInfo}
-                onChange={(v) => {
-                  setAdditionalInfo(v);
-                  setLocalRepairs((prev) => {
-                    const filtered = prev.filter((p) => p.path !== 'additionalInfo');
+              <fieldset
+                disabled={!lockAcquired}
+                style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}
+              >
+                <TextAreaField
+                  label="Muita tietoa ajoneuvosta tai korjauksista"
+                  value={additionalInfo}
+                  onChange={(v) => {
+                    setAdditionalInfo(v);
+                    setLocalRepairs((prev) => {
+                      const filtered = prev.filter((p) => p.path !== 'additionalInfo');
 
-                    return [
-                      ...filtered,
-                      {
-                        path: 'additionalInfo',
-                        value: v,
-                      },
-                    ];
-                  });
-                }}
-                rows={10}
-                custom="text-area info-text info-text-repair"
-                customLabel="info-label-repair"
-                customGroup="paint-description-top"
-              />
+                      return [
+                        ...filtered,
+                        {
+                          path: 'additionalInfo',
+                          value: v,
+                        },
+                      ];
+                    });
+                  }}
+                  rows={10}
+                  custom="text-area info-text info-text-repair"
+                  customLabel="info-label-repair"
+                  customGroup="paint-description-top"
+                />
+              </fieldset>
             </div>
             <div className="save-button buttons">
               <Button variant="danger" type="button" onClick={() => close()}>

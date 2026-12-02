@@ -17,6 +17,7 @@ import { fetchSalesUsers } from '../../reducers/usersReducer.js';
 import { useSelector } from 'react-redux';
 import type { RootState } from '../../reducers/store.js';
 import assignmentService from '../../services/assignment.js';
+import useAssignmentLock from '../../hooks/useAssignmentLock.js';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faX } from '@fortawesome/free-solid-svg-icons';
@@ -44,7 +45,6 @@ interface UsedCarAssignmentProps {
 }
 
 const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit, setEdit }) => {
-  console.log(assignment, edit, setEdit);
   const navigate = useNavigate();
   const dispatch = useDispatch<AppDispatch>();
 
@@ -62,6 +62,8 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
       navigate('/');
     }
   }, [user]);
+
+  const { lockAcquired, lockMessage } = useAssignmentLock(assignment?.id, Boolean(edit));
 
   const savedAssignment = useAppSelector((state) => state.assignment.savedAssignment);
   const paintAssignment = useAppSelector((state) => state.assignment.paintAssignment);
@@ -118,6 +120,11 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
     if (!setEdit) return;
     if (!assignment.id) return;
 
+    if (!lockAcquired) {
+      window.alert(`Et voi tallentaa muutoksia, koska toimeksianto on lukittu.\n\n${lockMessage}`);
+      return;
+    }
+
     // Varmistetaan maalauslomakkeen poistaminen ennen tallennusta
     if (!paint && paintAssignment.id) {
       const confirmed = window.confirm(
@@ -140,7 +147,6 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
     if (patches.length === 0 && paint) return;
 
     if (patches.length > 0) {
-      console.log('lähetetään patchit', patches);
       await dispatch(editAssignment(assignment.id, patches));
     }
 
@@ -150,7 +156,7 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
 
     setPatches([]);
 
-    if (!paint) {
+    if (!paint || (paint && paintAssignment.id)) {
       setEdit(false);
     } else if (paint && !paintAssignment.id) {
       setStep('paint');
@@ -204,14 +210,26 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
         {edit && <FontAwesomeIcon className="close-icon" onClick={() => close()} icon={faX} />}
       </div>
       <div>
-        <VehiclePdfUpload formData={formData} setFormData={setFormData} />
-        <BasinInfo formData={formData} handleChange={handleChange} salesUsers={salesUsers} />
-        <ElectricCar formData={formData} handleChange={handleChange} setFormData={setFormData} />
-        <Tyres formData={formData} handleChange={handleChange} setFormData={setFormData} />
-        <Service formData={formData} handleChange={handleChange} setFormData={setFormData} />
-        <OtherService formData={formData} handleChange={handleChange} setFormData={setFormData} />
-        <BodyWork formData={formData} handleChange={handleChange} setFormData={setFormData} />
-        <AdditionalInfo formData={formData} handleChange={handleChange} />
+        {edit && !lockAcquired && (
+          <div className="lock-message">
+            <h3 className="text-danger">
+              {lockMessage ? 'Toimeksianto on lukittu!' : 'Odotetaan muokkauslukitusta...'}
+            </h3>
+            <h5 className="text-danger">{lockMessage}</h5>
+          </div>
+        )}
+      </div>
+      <div>
+        <fieldset disabled={Boolean(assignment) && !lockAcquired}>
+          <VehiclePdfUpload formData={formData} setFormData={setFormData} />
+          <BasinInfo formData={formData} handleChange={handleChange} salesUsers={salesUsers} />
+          <ElectricCar formData={formData} handleChange={handleChange} setFormData={setFormData} />
+          <Tyres formData={formData} handleChange={handleChange} setFormData={setFormData} />
+          <Service formData={formData} handleChange={handleChange} setFormData={setFormData} />
+          <OtherService formData={formData} handleChange={handleChange} setFormData={setFormData} />
+          <BodyWork formData={formData} handleChange={handleChange} setFormData={setFormData} />
+          <AdditionalInfo formData={formData} handleChange={handleChange} />
+        </fieldset>
         <div className="form-section-title buttons">
           {!edit && (
             <Button variant="danger" type="button" onClick={resetForm}>

@@ -24,6 +24,6 @@ export const authenticateUser = async (email: string, password: string) => {
 
 export const generateToken = (user: User): string => {
   return jwt.sign({ email: user.email, id: user.id }, SECRET, {
-    expiresIn: '4h',
+    expiresIn: '5d',
   });
 };

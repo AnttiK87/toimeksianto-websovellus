@@ -154,6 +154,14 @@
   padding-right: 2em;
 }
 
+.lock-message-paint {
+  margin: 2em 0 0 2em;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 @media print {
   body {
     margin: 0;

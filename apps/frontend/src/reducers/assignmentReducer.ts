@@ -49,17 +49,38 @@ const assignmentSlice = createSlice({
       state.paintAssignment = action.payload;
     },
     appendAssignment(state, action: PayloadAction<UsedCarForm>) {
-      state.allAssignments.push(action.payload);
+      const exists = state.allAssignments.some((assignment) => assignment.id === action.payload.id);
+
+      if (!exists) {
+        state.allAssignments.push(action.payload);
+      }
     },
     updateAssignment(state, action: PayloadAction<UsedCarForm>) {
       const updatedAssignment = action.payload;
-      state.allAssignments = state.allAssignments.map((assignment) =>
-        assignment.id === updatedAssignment.id ? updatedAssignment : assignment,
+
+      const index = state.allAssignments.findIndex(
+        (assignment) => assignment.id === updatedAssignment.id,
       );
+
+      if (index !== -1) {
+        state.allAssignments[index] = updatedAssignment;
+      } else {
+        state.allAssignments.push(updatedAssignment);
+      }
+
+      // Päivitetään myös avoinna oleva toimeksianto.
+      if (state.selectedAssignment.id === updatedAssignment.id) {
+        state.selectedAssignment = updatedAssignment;
+      }
+
+      // Päivitetään myös tallennettu toimeksianto, jos kyseessä on sama.
+      if (state.savedAssignment.id === updatedAssignment.id) {
+        state.savedAssignment = updatedAssignment;
+      }
     },
-    deleteAssignment(state, action: PayloadAction<UsedCarForm>) {
+    deleteAssignment(state, action: PayloadAction<number>) {
       state.allAssignments = state.allAssignments.filter(
-        (assignment) => assignment.id !== action.payload.id,
+        (assignment) => assignment.id !== action.payload,
       );
     },
     setLoading(state, action: PayloadAction<boolean>) {
@@ -198,26 +219,29 @@ export const editAssignment = (id: number, patch: editPatch[]) => {
 
 export const removeAssignrment = (assignment: UsedCarForm) => {
   return async (dispatch: AppDispatch) => {
-    try {
-      if (assignment.id) {
-        const deletedAssignment = await assignmentService.deleteAssignment(assignment.id);
-        dispatch(deleteAssignment(assignment));
+    const assignmentId = assignment.id;
 
-        dispatch(
-          showMessage(
-            {
-              text: deletedAssignment.message,
-              type: 'success',
-            },
-            1,
-          ),
-        );
-      }
+    if (assignmentId === undefined) return;
+
+    try {
+      const deletedAssignment = await assignmentService.deleteAssignment(assignmentId);
+
+      dispatch(deleteAssignment(assignmentId));
+
+      dispatch(
+        showMessage(
+          {
+            text: deletedAssignment.message,
+            type: 'success',
+          },
+          1,
+        ),
+      );
     } catch (err: unknown) {
       const error = err as AxiosError;
 
       if (error.response && error.response.status === 404) {
-        dispatch(deleteAssignment(assignment));
+        dispatch(deleteAssignment(assignmentId));
       }
     }
   };

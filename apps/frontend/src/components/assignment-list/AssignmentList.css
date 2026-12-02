@@ -85,14 +85,75 @@ td {
   padding: 0 !important;
 }
 
-.table-danger {
-  background-color: #db64574a;
+/* Lukittu toimeksianto */
+.table-secondary {
+  background-color: #a6a6a6 !important;
+  color: #d3d3d3;
 }
 
-.table-danger:hover {
-  background-color: #e31d074a;
+/* Myyty ja kaikki työt valmiit */
+.table-success {
+  background-color: #d1e7dd !important;
+  color: #0f5132;
+}
+
+/* Myyty, mutta töitä kesken */
+.table-danger {
+  background-color: #f8d7da !important;
+  color: #842029;
+}
+
+/* Normaali toimeksianto */
+.table-normal {
+  background-color: #ffffff !important;
+  color: #212529;
 }
 
 table {
   border-spacing: 0;
+}
+
+.custom-tooltip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: help;
+}
+
+.custom-tooltip .custom-tooltip-content {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+
+  background: #333 !important;
+  color: #fff !important;
+
+  font-family: Arial, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: normal !important;
+  line-height: 1.4 !important;
+
+  padding: 6px 10px !important;
+  border-radius: 5px;
+  white-space: nowrap;
+
+  width: max-content;
+  max-width: 220px;
+
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+
+  z-index: 9999;
+  transition: opacity 0.15s ease;
+}
+
+.custom-tooltip:hover .custom-tooltip-content {
+  visibility: visible;
+  opacity: 1;
+}
+
+.status-cell {
+  overflow: visible !important;
 }

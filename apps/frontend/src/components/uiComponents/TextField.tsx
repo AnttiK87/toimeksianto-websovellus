@@ -52,9 +52,9 @@ const TextField: React.FC<TextFieldProps> = ({
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && enterFunction) {
               e.preventDefault();
-              if (enterFunction) enterFunction();
+              enterFunction();
             }
           }}
           className={custom}

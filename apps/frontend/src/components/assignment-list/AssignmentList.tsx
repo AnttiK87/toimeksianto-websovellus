@@ -18,6 +18,8 @@ import { useNavigate } from 'react-router-dom';
 import TableRow from './TableRow.js';
 import QuickLocationEdit from '../location-edit/QuickLocationEdit.js';
 
+import socket from '../../services/socket.js';
+
 import './AssignmentList.css';
 
 const AssignmentList = () => {
@@ -42,8 +44,15 @@ const AssignmentList = () => {
   const [locationEdit, setLocationEdit] = useState<null | UsedCarForm>(null);
   const [show, setShow] = useState(false);
 
+  interface AssignmentLockInfo {
+    assignmentId: number;
+    userId: number;
+    userName?: string;
+  }
+
+  const [assignmentLocks, setAssignmentLocks] = useState<Record<number, AssignmentLockInfo>>({});
+
   const openLocationEdit = (assignment: UsedCarForm) => {
-    console.log('kutsutaan');
     setLocationEdit(assignment);
     setShow(true);
   };
@@ -56,6 +65,10 @@ const AssignmentList = () => {
   const allAssignments = useAppSelector((state) => state.assignment.allAssignments);
 
   useEffect(() => {
+    if (!user) {
+      return;
+    }
+
     setIsLoading(true);
     setIsError(false);
 
@@ -65,7 +78,51 @@ const AssignmentList = () => {
         setIsLoading(false);
         setIsError(true);
       });
-  }, [dispatch]);
+  }, [dispatch, user]);
+
+  useEffect(() => {
+    const handleInitialLocks = (locks: AssignmentLockInfo[]) => {
+      const lockMap: Record<number, AssignmentLockInfo> = {};
+
+      locks.forEach((lock) => {
+        lockMap[lock.assignmentId] = lock;
+      });
+
+      setAssignmentLocks(lockMap);
+    };
+
+    const handleLockUpdate = (data: AssignmentLockInfo & { locked: boolean }) => {
+      setAssignmentLocks((prev) => {
+        const updated = { ...prev };
+
+        if (data.locked) {
+          updated[data.assignmentId] = data;
+        } else {
+          delete updated[data.assignmentId];
+        }
+
+        return updated;
+      });
+    };
+
+    socket.on('assignment-locks:initial', handleInitialLocks);
+    socket.on('assignment-lock:updated', handleLockUpdate);
+
+    // Pyydetään nykyiset lukitukset myös silloin,
+    // kun Socket-yhteys on muodostettu jo ennen sivun avaamista.
+    if (socket.connected) {
+      socket.emit('assignment-locks:request');
+    }
+
+    socket.on('connect', () => {
+      socket.emit('assignment-locks:request');
+    });
+
+    return () => {
+      socket.off('assignment-locks:initial', handleInitialLocks);
+      socket.off('assignment-lock:updated', handleLockUpdate);
+    };
+  }, []);
 
   const editAssignment = (assignment: UsedCarForm) => {
     setSelected(assignment);
@@ -124,6 +181,7 @@ const AssignmentList = () => {
           <Table hover>
             <thead>
               <tr>
+                <th>Tila</th>
                 <th>Rek.nro</th>
                 <th>Merkki ja malli</th>
                 <th>Sijainti</th>
@@ -171,6 +229,8 @@ const AssignmentList = () => {
                       deleteAssignment={deleteAssignment}
                       openLocationEdit={openLocationEdit}
                       showInfo={showInfo}
+                      isLocked={Boolean(assignmentLocks[assignment.id])}
+                      lockUserName={assignmentLocks[assignment.id]?.userName}
                     />
                   </>
                 ))}

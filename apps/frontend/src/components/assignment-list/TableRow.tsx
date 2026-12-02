@@ -9,9 +9,20 @@ import {
   faPen,
   faTrash,
   faMoneyBillWave,
+  faLock,
+  faCarSide,
 } from '@fortawesome/free-solid-svg-icons';
 
 import type { UsedCarForm, StatsGeneral } from '../../../../../packages/shared/src/index.js';
+
+const IconTooltip = ({ text, children }: { text: string; children: React.ReactNode }) => {
+  return (
+    <span className="custom-tooltip">
+      {children}
+      <span className="custom-tooltip-content">{text}</span>
+    </span>
+  );
+};
 
 interface TableRowProps {
   index: number;
@@ -21,6 +32,8 @@ interface TableRowProps {
   editRepair: (id: number | undefined) => void;
   openLocationEdit: (assignment: UsedCarForm) => void;
   showInfo: (id: number | undefined) => void;
+  isLocked: boolean;
+  lockUserName?: string;
 }
 
 const TableRow: React.FC<TableRowProps> = ({
@@ -31,6 +44,8 @@ const TableRow: React.FC<TableRowProps> = ({
   deleteAssignment,
   openLocationEdit,
   showInfo,
+  isLocked,
+  lockUserName,
 }) => {
   const repairs = collectRepairs(assignment);
   const stats = getRepairStats(repairs);
@@ -40,11 +55,23 @@ const TableRow: React.FC<TableRowProps> = ({
   const statsBody = getRepairStats(grouped.body);
   const statsGeneral = getRepairStats(grouped.general);
 
+  const allRepairsReady = stats.total > 0 && stats.ready === stats.total;
+
   const getRepairColor = (stats: StatsGeneral) => {
     if (stats.total === 0) return 'grey';
     if (stats.handled < stats.total) return 'red';
     if (stats.ready === stats.total) return 'green';
     return 'orange';
+  };
+
+  const formatFiDate = (dateStr?: string | null) => {
+    if (!dateStr) return 'Ei määritetty';
+
+    const date = new Date(dateStr);
+
+    if (isNaN(date.getTime())) return 'Ei määritetty';
+
+    return new Intl.DateTimeFormat('fi-FI').format(date);
   };
 
   const repairTypeIcons = [
@@ -63,15 +90,55 @@ const TableRow: React.FC<TableRowProps> = ({
   ].filter(Boolean);
 
   return (
-    <tr className={assignment.sold ? 'table-danger' : 'table-normal'} key={index}>
-      <td
-        className="centerItem"
-        onClick={() => showInfo(assignment.id)}
-        style={{ cursor: 'pointer' }}
-      >
-        {assignment.sold && (
-          <FontAwesomeIcon icon={faMoneyBillWave} style={{ marginRight: 5, color: 'green' }} />
+    <tr
+      className={
+        isLocked
+          ? 'table-secondary'
+          : assignment.sold && allRepairsReady
+            ? 'table-success'
+            : assignment.sold
+              ? 'table-danger'
+              : 'table-normal'
+      }
+      key={index}
+    >
+      <td className="centerItem status-cell">
+        {isLocked && (
+          <IconTooltip
+            text={lockUserName ? `${lockUserName}: Muokkaus käynnissä` : 'Toimeksianto on lukittu'}
+          >
+            <FontAwesomeIcon
+              icon={faLock}
+              style={{
+                color: 'orange',
+                fontSize: '18px',
+              }}
+            />
+          </IconTooltip>
         )}
+        <IconTooltip text={allRepairsReady ? 'Kaikki työt valmiit' : 'Töitä kesken'}>
+          <FontAwesomeIcon
+            icon={faCarSide}
+            style={{
+              color: allRepairsReady ? 'green' : 'gray',
+              fontSize: '18px',
+            }}
+          />
+        </IconTooltip>
+
+        {assignment.sold && (
+          <IconTooltip text={'Auto myyty, lähtee: ' + formatFiDate(assignment.handOverDate)}>
+            <FontAwesomeIcon
+              icon={faMoneyBillWave}
+              style={{
+                color: 'green',
+                fontSize: '18px',
+              }}
+            />
+          </IconTooltip>
+        )}
+      </td>
+      <td style={{ cursor: 'pointer' }} onClick={() => showInfo(assignment.id)}>
         {assignment.regNum}
       </td>
       <td>{assignment.car.makeAndModel}</td>
@@ -108,8 +175,15 @@ const TableRow: React.FC<TableRowProps> = ({
         />
         <FontAwesomeIcon
           icon={faTrash}
-          onClick={() => deleteAssignment(assignment)}
-          style={{ cursor: 'pointer', color: 'red', marginLeft: '10px' }}
+          onClick={() => {
+            if (!isLocked) deleteAssignment(assignment);
+          }}
+          style={{
+            cursor: isLocked ? 'not-allowed' : 'pointer',
+            color: isLocked ? 'gray' : 'red',
+            marginLeft: '10px',
+            opacity: isLocked ? 0.4 : 1,
+          }}
         />
       </td>
     </tr>

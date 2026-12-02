@@ -57,6 +57,11 @@ const LoginForm = () => {
             custom="login-input"
             customFormGroup="login-form-group"
             required={true}
+            enterFunction={() => {
+              if (email && password) {
+                dispatch(login({ email, password }));
+              }
+            }}
           />
           <TextField
             type="password"
@@ -66,6 +71,11 @@ const LoginForm = () => {
             custom="login-input"
             customFormGroup="login-form-group"
             required={true}
+            enterFunction={() => {
+              if (email && password) {
+                dispatch(login({ email, password }));
+              }
+            }}
           />
           <div className="form-section-title buttons">
             <Button variant="danger" type="button" onClick={() => reset()}>

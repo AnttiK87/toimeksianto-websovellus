@@ -1,3 +1,15 @@
+import { useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from './reducers/store.js';
+
+import socket from './services/socket.js';
+
+import {
+  appendAssignment,
+  updateAssignment,
+  deleteAssignment,
+} from './reducers/assignmentReducer.js';
+
 import LoginForm from './components/login/LoginForm.js';
 import UsedCarAssignment from './components/assignment-form/UsedCarAssignment.js';
 import AssignmentList from './components/assignment-list/AssignmentList.js';
@@ -7,12 +19,48 @@ import HandleRepairs from './components/handling-repairs/HandleRepairs.js';
 import VehicleInfo from './components/vehicle-info/VehicleInfo.js';
 import PaintAssignment from './components/assignment-paint/PaintAssignment.js';
 
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 
 import './App.css';
 
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const user = useSelector((state: RootState) => state.user);
+
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 function App() {
   const location = useLocation();
+  const dispatch = useDispatch<AppDispatch>();
+
+  useEffect(() => {
+    const handleAssignmentCreated = (assignment: any) => {
+      dispatch(appendAssignment(assignment));
+    };
+
+    const handleAssignmentUpdated = (assignment: any) => {
+      dispatch(updateAssignment(assignment));
+    };
+
+    const handleAssignmentDeleted = (data: { id: number }) => {
+      console.log('Vastaanotettu poistotapahtuma:', data);
+      dispatch(deleteAssignment(data.id));
+    };
+
+    socket.on('assignment:created', handleAssignmentCreated);
+    socket.on('assignment:updated', handleAssignmentUpdated);
+    socket.on('assignment:deleted', handleAssignmentDeleted);
+
+    return () => {
+      socket.off('assignment:created', handleAssignmentCreated);
+      socket.off('assignment:updated', handleAssignmentUpdated);
+      socket.off('assignment:deleted', handleAssignmentDeleted);
+    };
+  }, [dispatch]);
 
   return (
     <>
@@ -22,11 +70,51 @@ function App() {
 
       <Routes>
         <Route path="/" element={<LoginForm />} />
-        <Route path="/toimeksianto-lomake" element={<UsedCarAssignment />} />
-        <Route path="/toimeksiannot" element={<AssignmentList />} />
-        <Route path="/toimeksiannot/:index" element={<HandleRepairs />} />
-        <Route path="/ajoneuvon-tiedot/:index" element={<VehicleInfo />} />
-        <Route path="/toimeksiannot/maalaus/:id" element={<PaintAssignment />} />
+
+        <Route
+          path="/toimeksianto-lomake"
+          element={
+            <ProtectedRoute>
+              <UsedCarAssignment />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/toimeksiannot"
+          element={
+            <ProtectedRoute>
+              <AssignmentList />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/toimeksiannot/:index"
+          element={
+            <ProtectedRoute>
+              <HandleRepairs />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/ajoneuvon-tiedot/:index"
+          element={
+            <ProtectedRoute>
+              <VehicleInfo />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/toimeksiannot/maalaus/:id"
+          element={
+            <ProtectedRoute>
+              <PaintAssignment edit={true} />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </>
   );

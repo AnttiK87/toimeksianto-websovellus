@@ -7,6 +7,7 @@ import { handleError } from '../utils/handleError.js';
 import type { AppDispatch } from './store.js';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import type { AxiosError } from 'axios';
+import socket from '../services/socket.js';
 
 import type {
   PasswordChangeInput,
@@ -49,6 +50,7 @@ const userSlice = createSlice({
     },
 
     clearUser() {
+      loginService.clearToken();
       localStorage.removeItem('loggedAdminUser');
       return null;
     },
@@ -70,7 +72,11 @@ export const login = (content: LoginInput) => {
     try {
       const loggedin = await loginService.login(content);
       console.log('Login successful:', loggedin);
+
+      loginService.setToken(loggedin.token);
+
       dispatch(setUser(loggedin));
+      socket.connect();
 
       dispatch(
         showMessage(
@@ -83,8 +89,20 @@ export const login = (content: LoginInput) => {
       );
     } catch (err: unknown) {
       const error = err as AxiosError;
-      console.log(error);
-      handleError(error, dispatch);
+
+      if (error.response?.status === 401) {
+        dispatch(
+          showMessage(
+            {
+              text: 'Väärä käyttäjänimi tai salasana.',
+              type: 'error',
+            },
+            3,
+          ),
+        );
+      } else {
+        handleError(error, dispatch);
+      }
     }
   };
 };
@@ -93,6 +111,7 @@ export const logout = (token: string) => {
   return async (dispatch: AppDispatch) => {
     try {
       const loggedOut = await loginService.logout(token);
+      socket.disconnect();
       dispatch(clearUser());
 
       dispatch(

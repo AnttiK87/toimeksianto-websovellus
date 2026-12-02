@@ -5,6 +5,7 @@ export interface UsedCarForm {
   assigneer: string;
   location: number | null;
   sold: boolean;
+  soldBy: number | null;
   handOverDate: string;
   regNum: string;
   vin: string;

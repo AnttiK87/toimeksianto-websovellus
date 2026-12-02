@@ -49,9 +49,6 @@ const Tyres: React.FC<TyresProps> = ({ formData, handleChange, setFormData }) =>
       setFormData((prev) => resetBalancing(prev));
   }, [formData.tyres.balancingNeeded.balancingNeeded]);
 
-  console.log(ordered);
-  console.log(formData.tyres.newTyres.ordered);
-
   return (
     <>
       {/* Renkaat */}

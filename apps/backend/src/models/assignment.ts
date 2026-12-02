@@ -23,6 +23,7 @@ class UsedCarAssignment
   declare assigneer: string;
   declare location: number | null;
   declare sold: boolean;
+  declare soldBy: number | null;
   declare handOverDate: string;
   declare regNum: string;
   declare vin: string;
@@ -71,6 +72,14 @@ UsedCarAssignment.init(
     sold: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
+    },
+    soldBy: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'users',
+        key: 'id',
+      },
     },
     handOverDate: {
       type: DataTypes.STRING,

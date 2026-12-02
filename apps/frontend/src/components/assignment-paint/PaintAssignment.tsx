@@ -10,6 +10,8 @@ import {
   fetchPaintAssignment,
 } from '../../reducers/assignmentReducer.js';
 
+import useAssignmentLock from '../../hooks/useAssignmentLock.js';
+
 import type { PaintForm, Step } from '../../../../../packages/shared/src/index.js';
 import { initialPaintForm } from './initialPaintForm.js';
 
@@ -47,6 +49,8 @@ const PaintAssignment: React.FC<PaintAssignmentProps> = ({
 
   const currentAssignmentId = assignmentId ?? (Number(routeId) || 0);
   const currentRegNro = regNro || '';
+
+  const { lockAcquired, lockMessage } = useAssignmentLock(currentAssignmentId, Boolean(edit));
 
   const [formData, setFormData] = useState<PaintForm>({
     ...initialPaintForm,
@@ -200,26 +204,38 @@ const PaintAssignment: React.FC<PaintAssignmentProps> = ({
 
   return (
     <div>
-      <div className="a4-page">
-        <form className="form-container paint" onSubmit={handleSubmitForm}>
-          <div className="paint-headers">
-            <h1 className="text-2xl font-bold">Maalauslomake</h1>
-            <h2>Rekisteritunnus: {regNro ? regNro : formData.regNum}</h2>
-          </div>
+      {edit && !lockAcquired && (
+        <div className="lock-message-paint">
+          <h3 className="text-danger">
+            {lockMessage
+              ? 'Toimeksianto on lukittu! Voit tarkastella tietoja, mutta et muokata niitä.'
+              : 'Odotetaan muokkauslukitusta...'}
+          </h3>
+          <h5 className="text-danger">{lockMessage}</h5>
+        </div>
+      )}
+      <fieldset disabled={lockAcquired === false}>
+        <div className="a4-page">
+          <form className="form-container paint" onSubmit={handleSubmitForm}>
+            <div className="paint-headers">
+              <h1 className="text-2xl font-bold">Maalauslomake</h1>
+              <h2>Rekisteritunnus: {regNro ? regNro : formData.regNum}</h2>
+            </div>
 
-          <div className="left-and-front">
-            <CarLeft formData={formData} setFormData={setFormData} />
-            <CarRear formData={formData} setFormData={setFormData} />
-          </div>
+            <div className="left-and-front">
+              <CarLeft formData={formData} setFormData={setFormData} />
+              <CarRear formData={formData} setFormData={setFormData} />
+            </div>
 
-          <div className="left-and-front">
-            <CarRight formData={formData} setFormData={setFormData} />
-            <CarFront formData={formData} setFormData={setFormData} />
-          </div>
+            <div className="left-and-front">
+              <CarRight formData={formData} setFormData={setFormData} />
+              <CarFront formData={formData} setFormData={setFormData} />
+            </div>
 
-          <CarTop formData={formData} setFormData={setFormData} />
-        </form>
-      </div>
+            <CarTop formData={formData} setFormData={setFormData} />
+          </form>
+        </div>
+      </fieldset>
 
       <div className="no-print">
         <div className="form-section-title buttons">
@@ -247,7 +263,12 @@ const PaintAssignment: React.FC<PaintAssignmentProps> = ({
                 Tulosta
               </Button>
 
-              <Button variant="primary" disabled={!isChanged} type="button" onClick={handleEdit}>
+              <Button
+                variant="primary"
+                disabled={!isChanged || lockAcquired === false}
+                type="button"
+                onClick={handleEdit}
+              >
                 Tallenna muutokset
               </Button>
             </>

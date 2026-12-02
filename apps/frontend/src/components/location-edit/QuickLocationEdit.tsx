@@ -5,6 +5,8 @@ import { useDispatch } from 'react-redux';
 import type { AppDispatch } from '../../reducers/store.js';
 import { editLocation } from '../../reducers/assignmentReducer.js';
 
+import useAssignmentLock from '../../hooks/useAssignmentLock.js';
+
 import { locations } from '../../utils/formOptions.js';
 import SelectField from '../uiComponents/SelectField.js';
 
@@ -22,6 +24,8 @@ const QuickLocationEdit: React.FC<Props> = ({ show, closeLocationEdit, currentAs
   const [value, setValue] = useState(currentAssignment.location);
   const [changedLocation, setChangedLocation] = useState<RepairPatch[]>([]);
 
+  const { lockAcquired, lockMessage } = useAssignmentLock(currentAssignment.id, Boolean(true));
+
   const dispatch = useDispatch<AppDispatch>();
 
   const handleSave = async () => {
@@ -37,39 +41,48 @@ const QuickLocationEdit: React.FC<Props> = ({ show, closeLocationEdit, currentAs
   return (
     <div className={`overlay ${show ? 'show' : ''}`}>
       <div className="overlayContent">
+        {!lockAcquired && (
+          <div className="lock-message">
+            <h3 className="text-danger">
+              {lockMessage ? 'Toimeksianto on lukittu!' : 'Odotetaan muokkauslukitusta...'}
+            </h3>
+            <h5 className="text-danger">{lockMessage}</h5>
+          </div>
+        )}
         <div>
           <h2 className="title-location">Vaihda ajoneuvon {currentAssignment.regNum} sijaintia</h2>
         </div>
+        <fieldset disabled={!lockAcquired}>
+          <div className="selectLocation">
+            <SelectField
+              label="Sijainti"
+              options={locations}
+              value={value}
+              classSelect="location-select"
+              classLabel="location-label"
+              onChange={(v) => {
+                setValue(v);
+                setChangedLocation((prev) => {
+                  const filtered = prev.filter((p) => p.path !== 'location');
 
-        <div className="selectLocation">
-          <SelectField
-            label="Sijainti"
-            options={locations}
-            value={value}
-            classSelect="location-select"
-            classLabel="location-label"
-            onChange={(v) => {
-              setValue(v);
-              setChangedLocation((prev) => {
-                const filtered = prev.filter((p) => p.path !== 'location');
-
-                return [
-                  ...filtered,
-                  {
-                    path: 'location',
-                    value: v,
-                  },
-                ];
-              });
-            }}
-          />
-        </div>
+                  return [
+                    ...filtered,
+                    {
+                      path: 'location',
+                      value: v,
+                    },
+                  ];
+                });
+              }}
+            />
+          </div>
+        </fieldset>
 
         <div className="buttons location-buttons">
           <Button variant="danger" onClick={() => closeLocationEdit()}>
             Peruuta
           </Button>
-          <Button variant="primary" onClick={handleSave}>
+          <Button variant="primary" disabled={!lockAcquired} onClick={handleSave}>
             Tallenna
           </Button>
         </div>

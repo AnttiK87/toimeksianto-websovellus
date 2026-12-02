@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios';
 import { showMessage } from '../reducers/messageReducer.js';
 import { clearUser } from '../reducers/userReducer.js';
+import socket from '../services/socket.js';
 
 import type { AppDispatch } from '../reducers/store.js';
 import type { NavigateFunction } from 'react-router-dom';
@@ -45,17 +46,10 @@ export const handleError = (
     return;
   }
   if (status === 401) {
+    socket.disconnect();
     localStorage.removeItem('loggedAdminUser');
     dispatch(clearUser());
-    dispatch(
-      showMessage(
-        {
-          text: data.message,
-          type: 'error',
-        },
-        3,
-      ),
-    );
+
     if (navigate) {
       navigate('/');
     }

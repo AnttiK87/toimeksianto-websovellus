@@ -7,10 +7,42 @@ import { patchRepair } from '../utils/editRepair.js';
 import { tokenExtractor } from '../middleware/tokenExtractor.js';
 import { userExtractor } from '../middleware/userExtractor.js';
 
-const { UsedCarAssignment, PaintAssignment } = models;
+import { getIO } from '../utils/socket.js';
+import { Op } from 'sequelize';
+
+import type { RepairPatch } from '@assignment/shared';
+
+const { UsedCarAssignment, PaintAssignment, AssignmentLock } = models;
 
 const router = express.Router();
 router.use(tokenExtractor, userExtractor);
+
+const requireAssignmentLock = async (req: Request, assignmentId: number) => {
+  const userId = req.user?.id;
+  const socketId = req.get('X-Socket-ID');
+
+  if (!userId || !socketId) {
+    throw new AppError('Lukituksen tarkistaminen epäonnistui', 423);
+  }
+
+  const lock = await AssignmentLock.findOne({
+    where: {
+      assignmentId,
+      userId,
+      socketId,
+      expiresAt: {
+        [Op.gt]: new Date(),
+      },
+    },
+  });
+
+  if (!lock) {
+    throw new AppError(
+      'Sinulla ei ole voimassa olevaa muokkauslukitusta tähän toimeksiantoon',
+      423,
+    );
+  }
+};
 
 // GET /api/assignments
 router.get(
@@ -45,11 +77,13 @@ router.post(
     // Luo uusi toimeksianto
     const newAssignment = await UsedCarAssignment.create(formData);
 
+    getIO().emit('assignment:created', newAssignment);
+
     res.status(201).json({ data: newAssignment, message: 'toimeksianto lisätty' });
   }),
 );
 
-// PUT /api/assignments/:id
+// PATCH /api/assignments/:id
 router.patch(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
@@ -60,11 +94,14 @@ router.patch(
     const assignment = await UsedCarAssignment.findByPk(id);
     if (!assignment) throw new AppError('Assignment not found', 404);
 
+    await requireAssignmentLock(req, id);
+
     for (const patch of patches) {
       patchRepair(assignment, patch.path, patch.value);
     }
 
     const updatedAssignment = await assignment.save();
+    getIO().emit('assignment:updated', assignment);
 
     res.status(200).json({
       data: updatedAssignment,
@@ -94,6 +131,8 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const formData = req.body;
 
+    await requireAssignmentLock(req, Number(formData.assignmentId));
+
     const savedAssignment = await PaintAssignment.create(formData);
 
     res.status(201).json(savedAssignment);
@@ -116,6 +155,8 @@ router.put(
       throw new AppError('Assignment not found', 404);
     }
 
+    await requireAssignmentLock(req, id);
+
     await assignment.update(formData);
 
     res.status(200).json({
@@ -128,19 +169,32 @@ router.patch(
   '/repairs/:id',
   asyncHandler(async (req: Request, res: Response) => {
     const id = Number(req.params.id);
-    const patches = req.body;
-
-    console.log(patches);
+    const patches = req.body as RepairPatch[];
 
     const assignment = await UsedCarAssignment.findByPk(id);
     if (!assignment) throw new AppError('Assignment not found', 404);
+
+    await requireAssignmentLock(req, id);
 
     for (const patch of patches) {
       patchRepair(assignment, patch.path, patch.value);
     }
 
+    const soldPatch = patches.find((patch) => patch.path === 'sold');
+
+    console.log(soldPatch);
+
+    if (soldPatch) {
+      if (soldPatch.value === true) {
+        assignment.soldBy = req.user!.id;
+      } else if (soldPatch.value === false) {
+        assignment.soldBy = null;
+      }
+    }
+
     const updatedAssignment = await assignment.save();
-    console.log(updatedAssignment.tyres.newTyres);
+    getIO().emit('assignment:updated', assignment);
+
     res
       .status(200)
       .json({ data: updatedAssignment, message: 'Toimeksianto päivitetty onnistuneesti' });
@@ -159,8 +213,12 @@ router.delete(
     });
 
     if (!assignment) throw new AppError('Assignment not found', 404);
+    await requireAssignmentLock(req, id);
 
     await assignment.destroy();
+
+    console.log('Lähetetään poistotapahtuma:', assignment.id);
+    getIO().emit('assignment:deleted', { id: assignment.id });
 
     res.status(200).json({ message: 'Toimeksianto poistettu onnistuneesti' });
   }),
@@ -178,6 +236,7 @@ router.delete(
     });
 
     if (!paintAssignment) throw new AppError('Maalaustoimeksiantoa ei löytynyt!', 404);
+    await requireAssignmentLock(req, id);
 
     await paintAssignment.destroy();
 
@@ -196,11 +255,14 @@ router.patch(
     const assignment = await UsedCarAssignment.findByPk(id);
     if (!assignment) throw new AppError('Assignment not found', 404);
 
+    await requireAssignmentLock(req, id);
+
     for (const patch of patches) {
       patchRepair(assignment, patch.path, patch.value);
     }
 
     const updatedAssignment = await assignment.save();
+    getIO().emit('assignment:updated', assignment);
 
     res.status(200).json({
       data: updatedAssignment,
