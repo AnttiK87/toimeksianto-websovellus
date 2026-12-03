@@ -83,16 +83,10 @@ const PaintAssignment: React.FC<PaintAssignmentProps> = ({
 
   useEffect(() => {
     if (currentAssignmentId > 0 && paintAssignment?.assignmentId === currentAssignmentId) {
-      console.log('Päivitetään formData');
-
       setFormData(paintAssignment);
       setOriginalData(paintAssignment);
     }
   }, [paintAssignment, currentAssignmentId]);
-
-  console.log('URL ID:', routeId);
-  console.log('Current ID:', currentAssignmentId);
-  console.log('Redux paintAssignment:', paintAssignment);
 
   /**
    * --------------------------------------------------

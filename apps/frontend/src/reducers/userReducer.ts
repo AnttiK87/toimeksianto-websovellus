@@ -71,7 +71,6 @@ export const login = (content: LoginInput) => {
   return async (dispatch: AppDispatch) => {
     try {
       const loggedin = await loginService.login(content);
-      console.log('Login successful:', loggedin);
 
       loginService.setToken(loggedin.token);
 

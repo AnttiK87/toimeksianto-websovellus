@@ -13,12 +13,15 @@ import { useSelector } from 'react-redux';
 import type { RootState } from '../../reducers/store.js';
 
 import type { UsedCarForm } from '../../../../../packages/shared/src/index.js';
+import type { AssignmentNotification } from '../../services/notificationService.js';
+
 import { useNavigate } from 'react-router-dom';
 
 import TableRow from './TableRow.js';
 import QuickLocationEdit from '../location-edit/QuickLocationEdit.js';
 
 import socket from '../../services/socket.js';
+import assignmentLockService from '../../services/assignmentLock.js';
 
 import './AssignmentList.css';
 
@@ -63,6 +66,13 @@ const AssignmentList = () => {
   };
 
   const allAssignments = useAppSelector((state) => state.assignment.allAssignments);
+  const notifications = useAppSelector(
+    (state) => state.notification.notifications,
+  ) as AssignmentNotification[];
+
+  const getAssignmentNotification = (assignmentId: number) => {
+    return notifications.find((notification) => notification.assignmentId === assignmentId);
+  };
 
   useEffect(() => {
     if (!user) {
@@ -133,8 +143,21 @@ const AssignmentList = () => {
     const confirmed = window.confirm(
       `Haluatko varmasti poistaa toimeksiannon rekisterinumerolla: ${assignment.regNum}?`,
     );
-    if (confirmed) {
+
+    if (!confirmed || !assignment.id) return;
+
+    try {
+      const lockResponse = await assignmentLockService.acquireLock(assignment.id);
+
+      if (!lockResponse.acquired) {
+        window.alert(lockResponse.message || 'Toinen käyttäjä muokkaa tätä toimeksiantoa.');
+        return;
+      }
+
       await dispatch(removeAssignrment(assignment));
+    } catch (error) {
+      console.error('Toimeksiannon poistaminen epäonnistui:', error);
+      window.alert('Toimeksiannon lukitseminen tai poistaminen epäonnistui.');
     }
   };
 
@@ -181,7 +204,7 @@ const AssignmentList = () => {
           <Table hover>
             <thead>
               <tr>
-                <th>Tila</th>
+                <th className="centerItem">Tila</th>
                 <th>Rek.nro</th>
                 <th>Merkki ja malli</th>
                 <th>Sijainti</th>
@@ -231,6 +254,10 @@ const AssignmentList = () => {
                       showInfo={showInfo}
                       isLocked={Boolean(assignmentLocks[assignment.id])}
                       lockUserName={assignmentLocks[assignment.id]?.userName}
+                      notificationType={
+                        getAssignmentNotification(assignment.id)?.notificationType ?? null
+                      }
+                      isNew={getAssignmentNotification(assignment.id)?.isNew ?? false}
                     />
                   </>
                 ))}

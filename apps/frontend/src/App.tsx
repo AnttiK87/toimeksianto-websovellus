@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from './reducers/store.js';
-
+import { fetchNotifications } from './reducers/notificationReducer.js';
 import socket from './services/socket.js';
 
 import {
@@ -34,6 +34,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 function App() {
+  const user = useSelector((state: RootState) => state.user);
+
   const location = useLocation();
   const dispatch = useDispatch<AppDispatch>();
 
@@ -47,7 +49,6 @@ function App() {
     };
 
     const handleAssignmentDeleted = (data: { id: number }) => {
-      console.log('Vastaanotettu poistotapahtuma:', data);
       dispatch(deleteAssignment(data.id));
     };
 
@@ -61,6 +62,28 @@ function App() {
       socket.off('assignment:deleted', handleAssignmentDeleted);
     };
   }, [dispatch]);
+
+  useEffect(() => {
+    const handleNotificationsUpdated = () => {
+      dispatch(fetchNotifications());
+    };
+
+    const handleConnect = () => {
+      dispatch(fetchNotifications());
+    };
+
+    window.addEventListener('notifications:updated', handleNotificationsUpdated);
+    socket.on('connect', handleConnect);
+
+    if (user) {
+      dispatch(fetchNotifications());
+    }
+
+    return () => {
+      window.removeEventListener('notifications:updated', handleNotificationsUpdated);
+      socket.off('connect', handleConnect);
+    };
+  }, [dispatch, user]);
 
   return (
     <>

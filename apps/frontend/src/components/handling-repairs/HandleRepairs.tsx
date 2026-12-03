@@ -169,7 +169,6 @@ const HandleRepairs = () => {
   const [show, setShow] = useState(false);
 
   const openRepairModal = (repair: CategorizedRepair) => {
-    console.log('kutsutaan');
     setCurrentRepair(repair);
     setShow(true);
   };

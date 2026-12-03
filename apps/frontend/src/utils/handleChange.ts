@@ -17,6 +17,8 @@ export const createPatches = (original: any, updated: any, basePath = ''): Patch
     const oldVal = original?.[key];
     const newVal = updated?.[key];
 
+    if (newVal === undefined) continue;
+
     // nested object → recurse
     if (isObject(oldVal) || isObject(newVal)) {
       patches.push(...createPatches(oldVal, newVal, path));

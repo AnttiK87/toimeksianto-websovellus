@@ -1,8 +1,6 @@
 import type { UsedCarForm } from '../../../../packages/shared/src/index.js';
 
 export const patchRepair = (assignment: any, path: string, value: any) => {
-  console.log(path, value);
-
   const parts = parsePath(path);
 
   const rootKey = parts[0] as keyof UsedCarForm;
@@ -34,8 +32,6 @@ export const patchRepair = (assignment: any, path: string, value: any) => {
 
   assignment.setDataValue(rootKey, rootObj);
   assignment.changed(rootKey, true);
-
-  console.log(rootObj);
 };
 
 const parsePath = (path: string): (string | number)[] => {

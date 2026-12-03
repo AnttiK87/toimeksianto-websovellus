@@ -21,6 +21,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      console.error('API 401:', error.config?.url, error.response?.data);
       loginService.clearToken();
       localStorage.removeItem('loggedAdminUser');
 

@@ -164,7 +164,6 @@ const UsedCarAssignment: React.FC<UsedCarAssignmentProps> = ({ assignment, edit,
   };
 
   const handlePaint = async () => {
-    console.log(patches);
     if (!assignment) return;
     if (!assignment.id) return;
     if (patches.length === 0) setStep('paint');

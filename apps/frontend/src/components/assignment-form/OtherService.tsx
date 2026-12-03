@@ -41,8 +41,6 @@ const OtherService: React.FC<OtherServiceProps> = ({ formData, handleChange, set
   };
 
   const removeRepair = (index: number) => {
-    console.log('Removing repair at index:', index);
-
     const updatedRepairs = formData.otherServiceWork.otherRepairs.filter((_, i) => i !== index);
 
     handleChange(`otherServiceWork.otherRepairs`, updatedRepairs);

@@ -41,12 +41,7 @@ const getPaintAssignmentById = async (assignmentId: number): Promise<PaintForm> 
 };
 
 const newPaintAssignment = async (formData: PaintForm): Promise<PaintForm> => {
-  console.log('lähtevä posti:', formData);
-
   const response = await api.post<PaintForm>(`${baseUrl}/paint`, formData);
-
-  console.log('paluu posti:', response.data);
-
   return response.data;
 };
 

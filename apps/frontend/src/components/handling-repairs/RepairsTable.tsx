@@ -25,7 +25,6 @@ const RepairsTable: React.FC<RepairsTableProps> = ({
   setLocalRepairs,
   openRepairModal,
 }) => {
-  //console.log(repairs);
   const getRepairValue = (
     item: CategorizedRepair,
     key: keyof Repair,
@@ -47,12 +46,7 @@ const RepairsTable: React.FC<RepairsTableProps> = ({
       const filtered = prev.filter((p) => !(p.path === path));
       return [...filtered, { path, value }];
     });
-    console.log(path);
   };
-
-  useEffect(() => {
-    console.log(localRepairs);
-  }, [localRepairs]);
 
   return (
     <Table className="my-table">

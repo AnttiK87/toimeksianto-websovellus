@@ -27,6 +27,8 @@ import AnimatedCheckbox from '../uiComponents/AnimatedCheckbox.js';
 import DateField from '../uiComponents/DateField.js';
 import TextAreaField from '../uiComponents/TextAreaField.js';
 
+import AssignmentHistory from '../assignment-list/AssignmentHistory.js';
+
 import type { RepairPatch, User } from '../../../../../packages/shared/src/index.js';
 
 import './VehicleInfo.css';
@@ -248,6 +250,7 @@ const VehicleInfo = () => {
               {savedAssignment.assigneer}
             </p>
           </div>
+          <AssignmentHistory assignmentId={id} />
           <div className="border-top">
             <fieldset
               disabled={!lockAcquired}

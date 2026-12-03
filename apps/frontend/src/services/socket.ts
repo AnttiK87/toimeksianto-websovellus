@@ -23,4 +23,8 @@ socket.on('disconnect', (reason) => {
   console.log('SOCKET DISCONNECTED:', reason);
 });
 
+socket.on('notifications:updated', () => {
+  window.dispatchEvent(new Event('notifications:updated'));
+});
+
 export default socket;

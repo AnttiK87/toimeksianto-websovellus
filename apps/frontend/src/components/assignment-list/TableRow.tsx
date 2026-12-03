@@ -10,7 +10,9 @@ import {
   faTrash,
   faMoneyBillWave,
   faLock,
-  faCarSide,
+  faBell,
+  faRotate,
+  faCircleCheck,
 } from '@fortawesome/free-solid-svg-icons';
 
 import type { UsedCarForm, StatsGeneral } from '../../../../../packages/shared/src/index.js';
@@ -34,6 +36,8 @@ interface TableRowProps {
   showInfo: (id: number | undefined) => void;
   isLocked: boolean;
   lockUserName?: string;
+  notificationType?: 'new' | 'updated' | null;
+  isNew?: boolean;
 }
 
 const TableRow: React.FC<TableRowProps> = ({
@@ -46,6 +50,8 @@ const TableRow: React.FC<TableRowProps> = ({
   showInfo,
   isLocked,
   lockUserName,
+  notificationType,
+  isNew,
 }) => {
   const repairs = collectRepairs(assignment);
   const stats = getRepairStats(repairs);
@@ -62,6 +68,19 @@ const TableRow: React.FC<TableRowProps> = ({
     if (stats.handled < stats.total) return 'red';
     if (stats.ready === stats.total) return 'green';
     return 'orange';
+  };
+
+  const getChangeDescription = (detail: { type: string; description: string }) => {
+    switch (detail.type) {
+      case 'repair_added':
+        return `${detail.description} lisätty`;
+      case 'repair_completed':
+        return `${detail.description} korjattu`;
+      case 'repair_reopened':
+        return `${detail.description} avattu uudelleen`;
+      default:
+        return detail.description;
+    }
   };
 
   const formatFiDate = (dateStr?: string | null) => {
@@ -103,6 +122,30 @@ const TableRow: React.FC<TableRowProps> = ({
       key={index}
     >
       <td className="centerItem status-cell">
+        {isNew && (
+          <IconTooltip text="Uusi toimeksianto">
+            <FontAwesomeIcon
+              icon={faBell}
+              style={{
+                color: 'orange',
+                fontSize: '18px',
+              }}
+            />
+          </IconTooltip>
+        )}
+
+        {notificationType === 'updated' && (
+          <IconTooltip text={'Muokattu'}>
+            <FontAwesomeIcon
+              icon={faRotate}
+              style={{
+                color: 'orange',
+                fontSize: '18px',
+              }}
+            />
+          </IconTooltip>
+        )}
+
         {isLocked && (
           <IconTooltip
             text={lockUserName ? `${lockUserName}: Muokkaus käynnissä` : 'Toimeksianto on lukittu'}
@@ -116,11 +159,13 @@ const TableRow: React.FC<TableRowProps> = ({
             />
           </IconTooltip>
         )}
-        <IconTooltip text={allRepairsReady ? 'Kaikki työt valmiit' : 'Töitä kesken'}>
+
+        <IconTooltip text={'Kaikki työt valmiit'}>
           <FontAwesomeIcon
-            icon={faCarSide}
+            icon={faCircleCheck}
             style={{
-              color: allRepairsReady ? 'green' : 'gray',
+              display: allRepairsReady ? 'inline-block' : 'none',
+              color: 'green',
               fontSize: '18px',
             }}
           />

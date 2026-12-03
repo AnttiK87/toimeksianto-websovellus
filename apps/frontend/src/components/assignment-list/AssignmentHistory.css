@@ -1,0 +1,39 @@
+.assignment-history-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.assignment-history-item {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e9ecef;
+  transition: background-color 0.2s ease;
+}
+
+.assignment-history-item:last-child {
+  border-bottom: none;
+}
+
+.assignment-history-item-unread {
+  background-color: #f0f6ff;
+  border-left: 3px solid #0bc731;
+  border-radius: 4px;
+  padding-left: 12px;
+}
+
+.assignment-history-description {
+  font-weight: 500;
+  color: #343a40;
+}
+
+.assignment-history {
+  margin: 1em 0;
+}
+
+.history-button {
+  padding-top: 1.5em;
+  padding-bottom: 1.5em;
+  width: 100%;
+  background: #2c3e50;
+  color: white;
+  justify-content: space-between !important;
+}

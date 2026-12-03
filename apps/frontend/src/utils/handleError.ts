@@ -11,7 +11,6 @@ export const handleError = (
   dispatch: AppDispatch,
   navigate?: NavigateFunction,
 ): void => {
-  console.log();
   if (!isAxiosError(error)) {
     console.error('Unknown error:', error);
     dispatch(

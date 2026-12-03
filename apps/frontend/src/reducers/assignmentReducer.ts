@@ -189,7 +189,6 @@ export const editAssignment = (id: number, patch: editPatch[]) => {
     try {
       const response = await assignmentService.update(id, patch);
       if (response.data) {
-        //console.log(response.data);
         dispatch(updateAssignment(response.data));
         dispatch(setSavedAssignment(response.data));
       }
@@ -282,7 +281,6 @@ export const updatePaintAssignment = (formData: PaintForm) => {
   return async (dispatch: AppDispatch) => {
     dispatch(setLoading(true));
     try {
-      console.log('lähtö reducer:', formData);
       await assignmentService.updatePaint(formData);
       dispatch(
         showMessage(
@@ -309,7 +307,6 @@ export const editRepairs = (id: number, patch: RepairPatch[]) => {
     try {
       const response = await assignmentService.editRepairs(id, patch);
       if (response.data) {
-        //console.log(response.data);
         dispatch(updateAssignment(response.data));
         dispatch(setAssignment(response.data));
         dispatch(
@@ -338,7 +335,6 @@ export const editLocation = (id: number, patch: RepairPatch[]) => {
     try {
       const response = await assignmentService.editLocation(id, patch);
       if (response.data) {
-        //console.log(response.data);
         dispatch(updateAssignment(response.data));
         dispatch(setAssignment(response.data));
         dispatch(

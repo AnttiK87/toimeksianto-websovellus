@@ -4,6 +4,7 @@ import userReducer from './userReducer.js';
 import usersReducer from './usersReducer.js';
 import messageReducer from './messageReducer.js';
 import assignmentReducer from './assignmentReducer.js';
+import notificationReducer from './notificationReducer.js';
 
 const store = configureStore({
   reducer: {
@@ -11,6 +12,7 @@ const store = configureStore({
     users: usersReducer,
     message: messageReducer,
     assignment: assignmentReducer,
+    notification: notificationReducer,
   },
 });
 

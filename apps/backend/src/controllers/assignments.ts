@@ -4,6 +4,14 @@ import { asyncHandler } from '../middleware/errorHandlers.js';
 import { AppError } from '../errors/AppError.js';
 import { patchRepair } from '../utils/editRepair.js';
 
+import {
+  createNewAssignmentNotifications,
+  createUpdatedAssignmentNotifications,
+  markAssignmentAsViewed,
+  createAssignmentChangeHistory,
+} from '../services/assignmentNotificationService.js';
+import { getAssignmentRepairChanges } from '../utils/assignmentRepairChanges.js';
+
 import { tokenExtractor } from '../middleware/tokenExtractor.js';
 import { userExtractor } from '../middleware/userExtractor.js';
 
@@ -12,7 +20,14 @@ import { Op } from 'sequelize';
 
 import type { RepairPatch } from '@assignment/shared';
 
-const { UsedCarAssignment, PaintAssignment, AssignmentLock } = models;
+const {
+  UsedCarAssignment,
+  PaintAssignment,
+  AssignmentLock,
+  AssignmentUserState,
+  User,
+  AssignmentChangeHistory,
+} = models;
 
 const router = express.Router();
 router.use(tokenExtractor, userExtractor);
@@ -53,6 +68,67 @@ router.get(
   }),
 );
 
+// GET /api/assignments/notifications
+router.get(
+  '/notifications',
+  asyncHandler(async (req: Request, res: Response) => {
+    const notifications = await AssignmentUserState.findAll({
+      where: {
+        userId: req.user!.id,
+        notificationType: {
+          [Op.ne]: null,
+        },
+      },
+      order: [['updatedAt', 'DESC']],
+    });
+
+    res.json(notifications);
+  }),
+);
+
+// GET /api/assignments/:id/notifications
+router.get(
+  '/:id/notifications',
+  asyncHandler(async (req: Request, res: Response) => {
+    const assignmentId = Number(req.params.id);
+    const userId = req.user!.id;
+
+    const userState = await AssignmentUserState.findOne({
+      where: {
+        assignmentId,
+        userId,
+      },
+    });
+
+    const lastViewedAt = userState?.lastViewedAt ? new Date(userState.lastViewedAt).getTime() : 0;
+
+    const history = await AssignmentChangeHistory.findAll({
+      where: {
+        assignmentId,
+      },
+      attributes: ['id', 'assignmentId', 'userId', 'type', 'description', 'createdAt'],
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'name'],
+        },
+      ],
+      order: [['createdAt', 'ASC']],
+    });
+
+    const result = history.map((item) => {
+      const plainItem = item.get({ plain: true });
+
+      return {
+        ...plainItem,
+        isUnread: new Date(item.createdAt).getTime() > lastViewedAt,
+      };
+    });
+
+    res.json(result);
+  }),
+);
+
 // GET /api/assignments/:id
 router.get(
   '/:id',
@@ -61,8 +137,18 @@ router.get(
     if (isNaN(id)) throw new AppError('Invalid ID', 400);
 
     const assignment = await UsedCarAssignment.findOne({
-      where: { id: id },
+      where: { id },
     });
+
+    if (!assignment) {
+      throw new AppError('Assignment not found', 404);
+    }
+
+    // Merkitään tämän käyttäjän ilmoitus luetuksi.
+    await markAssignmentAsViewed(id, req.user!.id);
+
+    // Ilmoitetaan käyttöliittymille, että ilmoitustila on muuttunut.
+    getIO().emit('notifications:updated');
 
     res.json(assignment);
   }),
@@ -77,6 +163,10 @@ router.post(
     // Luo uusi toimeksianto
     const newAssignment = await UsedCarAssignment.create(formData);
 
+    // Luodaan uuden toimeksiannon ilmoitus kaikille käyttäjille.
+    await createNewAssignmentNotifications(newAssignment.id);
+
+    getIO().emit('notifications:updated');
     getIO().emit('assignment:created', newAssignment);
 
     res.status(201).json({ data: newAssignment, message: 'toimeksianto lisätty' });
@@ -96,11 +186,26 @@ router.patch(
 
     await requireAssignmentLock(req, id);
 
+    const oldAssignment = structuredClone(assignment.get({ plain: true }));
+
     for (const patch of patches) {
       patchRepair(assignment, patch.path, patch.value);
     }
 
+    // Tunnistetaan korjaustarpeisiin liittyvät muutokset.
+    const changeDetails = getAssignmentRepairChanges(oldAssignment, patches);
+
     const updatedAssignment = await assignment.save();
+
+    // Luodaan ilmoitukset vasta onnistuneen tallennuksen jälkeen.
+    if (changeDetails.length > 0) {
+      await createAssignmentChangeHistory(id, req.user!.id, changeDetails);
+
+      await createUpdatedAssignmentNotifications(id, req.user!.id, changeDetails);
+
+      getIO().emit('notifications:updated');
+    }
+
     getIO().emit('assignment:updated', assignment);
 
     res.status(200).json({
@@ -176,13 +281,17 @@ router.patch(
 
     await requireAssignmentLock(req, id);
 
+    // Otetaan alkuperäinen tila talteen ennen muutoksia.
+    const oldAssignment = structuredClone(assignment.get({ plain: true }));
+
     for (const patch of patches) {
       patchRepair(assignment, patch.path, patch.value);
     }
 
-    const soldPatch = patches.find((patch) => patch.path === 'sold');
+    // Tunnistetaan korjausten tilamuutokset.
+    const changeDetails = getAssignmentRepairChanges(oldAssignment, patches);
 
-    console.log(soldPatch);
+    const soldPatch = patches.find((patch) => patch.path === 'sold');
 
     if (soldPatch) {
       if (soldPatch.value === true) {
@@ -193,6 +302,16 @@ router.patch(
     }
 
     const updatedAssignment = await assignment.save();
+
+    // Luodaan ilmoitukset vasta onnistuneen tallennuksen jälkeen.
+    if (changeDetails.length > 0) {
+      await createAssignmentChangeHistory(id, req.user!.id, changeDetails);
+
+      await createUpdatedAssignmentNotifications(id, req.user!.id, changeDetails);
+
+      getIO().emit('notifications:updated');
+    }
+
     getIO().emit('assignment:updated', assignment);
 
     res
@@ -201,7 +320,7 @@ router.patch(
   }),
 );
 
-// GET /api/assignments/:id
+// DELETE /api/assignments/:id
 router.delete(
   '/:id',
   asyncHandler(async (req: Request, res: Response) => {
@@ -217,7 +336,6 @@ router.delete(
 
     await assignment.destroy();
 
-    console.log('Lähetetään poistotapahtuma:', assignment.id);
     getIO().emit('assignment:deleted', { id: assignment.id });
 
     res.status(200).json({ message: 'Toimeksianto poistettu onnistuneesti' });
